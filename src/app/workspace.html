@@ -1,0 +1,274 @@
+<aside>
+  <b class="brand"
+    ><span class="logo"><app-icon name="wallet" /></span>Personal Finance<br />Tracker</b
+  >
+  <nav>
+    @for (n of nav; track n.id) {
+      <a [routerLink]="'/' + n.id" routerLinkActive="on" ariaCurrentWhenActive="page"
+        ><app-icon [name]="n.id" />{{ n.title }}</a
+      >
+    }
+  </nav>
+  <div class="profile"><button (click)="session.end()">Sign out</button></div>
+</aside>
+<main>
+  <div class="mini">
+    <span class="logo"><app-icon name="wallet" /></span>Personal Finance Tracker<button
+      aria-label="Toggle theme"
+      (click)="toggleTheme()"
+    >
+      <app-icon [name]="dark() ? 'sun' : 'moon'" />
+    </button>
+  </div>
+  <header>
+    <div>
+      <h1>{{ title() }}</h1>
+      @if (section() === 'dashboard') {
+        <p class="muted">Your monthly spending at a glance</p>
+      }
+    </div>
+    <div class="row actions">
+      @if (section() !== 'account' && account.hasValue() && account.value()) {
+        <input
+          type="month"
+          #monthPicker
+          aria-label="Month"
+          min="0001-01"
+          max="3000-12"
+          [value]="period()"
+          (change)="setMonth(monthPicker.value)"
+        />
+      }
+      <button id="theme" aria-label="Toggle theme" (click)="toggleTheme()">
+        <app-icon [name]="dark() ? 'sun' : 'moon'" />
+      </button>
+      @if (section() !== 'account' && account.hasValue() && account.value()) {
+        <button class="primary" id="add" (click)="open('add')">
+          <app-icon name="plus" />Add transaction
+        </button>
+      }
+    </div>
+  </header>
+  <section>
+    @if (notice()) {
+      <p class="success" role="status">{{ notice() }}</p>
+    }
+    @if (account.isLoading()) {
+      <p role="status">Loading your account…</p>
+    } @else if (account.error()) {
+      <div class="panel">
+        Could not load your account. <button (click)="account.reload()">Retry</button>
+        <button (click)="session.end()">Sign out</button>
+      </div>
+    } @else if (account.hasValue()) {
+      @if (account.value(); as user) {
+        @if (section() === 'account') {
+          <div class="panel">
+            <h2>{{ user.name }}</h2>
+            <p>{{ user.email }}</p>
+            <p>Indian rupee (INR)</p>
+            <div class="buttons">
+              <button (click)="open('rename')">Edit account</button
+              ><button (click)="session.end()">Sign out</button
+              ><button class="danger" (click)="open('removeAccount')">Delete account</button>
+            </div>
+          </div>
+        }
+        @if (section() === 'dashboard' || section() === 'analytics') {
+          @if (expenses.isLoading()) {
+            <p class="panel" role="status">Loading expenses…</p>
+          } @else if (expenses.error()) {
+            <p class="panel">
+              Could not load expenses. <button (click)="expenses.reload()">Retry</button>
+            </p>
+          } @else if (expenses.hasValue()) {
+            <app-spending [summary]="expenses.value()" [compact]="section() === 'dashboard'" />
+            @if (section() === 'analytics' && expenses.value().rows.length) {
+              <div class="panel">
+                <h2>Largest expense category</h2>
+                <p>
+                  {{ label(expenses.value().rows[0].category) }} ·
+                  {{
+                    expenses.value().rows[0].amount | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN'
+                  }}
+                </p>
+              </div>
+            }
+          }
+        }
+        @if (section() === 'transactions' || section() === 'dashboard') {
+          <div class="panel">
+            <div class="row">
+              @if (section() === 'dashboard') {
+                <h2>Monthly transactions</h2>
+                <a class="link" routerLink="/transactions" (click)="all.set(false); page.set(1)"
+                  >View all →</a
+                >
+              } @else {
+                <h2>{{ all() ? 'All transactions' : 'Monthly transactions' }}</h2>
+                <button class="link" (click)="all.set(!all()); page.set(1)">
+                  {{ all() ? 'Filter by month' : 'All dates' }}
+                </button>
+              }
+            </div>
+            @if (history.isLoading()) {
+              <p class="empty" role="status">Loading transactions…</p>
+            } @else if (history.error()) {
+              <p>Could not load transactions. <button (click)="history.reload()">Retry</button></p>
+            } @else if (history.hasValue()) {
+              @let results = history.value();
+              <div class="list">
+                @for (row of results.content; track row.id) {
+                  @let income = row.type === 'INCOME';
+                  <div class="item" [class.history-row]="section() === 'transactions'">
+                    <span class="badge"
+                      ><app-icon [name]="income ? 'incoming' : 'outgoing'"
+                    /></span>
+                    <div>
+                      <b>{{ row.name }}</b><small
+                        >{{ row.timestamp | date: 'dd MMM yyyy' }} ·
+                        {{ label(row.category) }}</small
+                      >
+                    </div>
+                    <strong [class.in]="income"
+                      >{{ income ? '+' : '−'
+                      }}{{ row.amount | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</strong
+                    >
+                    @if (section() === 'transactions') {
+                      <button
+                        class="danger link"
+                        [attr.aria-label]="'Delete ' + row.name"
+                        (click)="open('removeTransaction', row)"
+                      >
+                        Delete
+                      </button>
+                    }
+                  </div>
+                } @empty {
+                  <p class="empty">No transactions for this period.</p>
+                }
+              </div>
+              @if (section() === 'transactions') {
+                <div class="buttons">
+                  <select
+                    #rowCount
+                    aria-label="Rows per page"
+                    [value]="size()"
+                    (change)="size.set(+rowCount.value); page.set(1)"
+                  >
+                    <option value="5">5 rows</option>
+                    <option value="10">10 rows</option>
+                    <option value="25">25 rows</option>
+                  </select>
+                  <button [disabled]="page() <= 1" (click)="page.set(page() - 1)">Previous</button>
+                  <small>Page {{ page() }} of {{ results.totalPages || 1 }}</small>
+                  <button [disabled]="page() >= results.totalPages" (click)="page.set(page() + 1)">
+                    Next
+                  </button>
+                </div>
+              }
+            }
+          </div>
+        }
+      } @else {
+        <form class="panel" (submit)="$event.preventDefault(); saveName(true)">
+          <h2>Create your account</h2>
+          <label
+            >Account name<input [formControl]="name" placeholder="Personal account" required
+          /></label>
+          @if (error()) {
+            <p role="alert">{{ error() }}</p>
+          }
+          <button class="primary" [disabled]="name.invalid || busy()">Create account</button>
+          <button type="button" class="link" (click)="session.end()">Sign out</button>
+        </form>
+      }
+    }
+  </section>
+</main>
+<dialog #modal aria-labelledby="modal-title" (cancel)="busy() && $event.preventDefault()">
+  <div class="row">
+    <h2 id="modal-title">
+      @switch (action()) {
+        @case ('add') {
+          Add transaction
+        }
+        @case ('rename') {
+          Edit account
+        }
+        @case ('removeAccount') {
+          Delete account?
+        }
+        @case ('removeTransaction') {
+          Delete transaction?
+        }
+      }
+    </h2>
+    <button class="link" [disabled]="busy()" (click)="modal.close()">Close</button>
+  </div>
+  @switch (action()) {
+    @case ('add') {
+      <form [formGroup]="transaction" (ngSubmit)="saveTransaction()">
+        <label
+          >Type<select formControlName="transactionType">
+            <option value="EXPENSE">Expense</option>
+            <option value="INCOME">Income</option>
+          </select></label
+        >
+        <label
+          >Transaction name<input
+            formControlName="transactionName"
+            placeholder="e.g. Lunch"
+            required
+        /></label>
+        <label
+          >Amount (₹)<input
+            formControlName="amount"
+            inputmode="decimal"
+            placeholder="0.00"
+            required
+        /></label>
+        @if (transaction.controls.amount.invalid && transaction.controls.amount.dirty) {
+          <small>Enter ₹0.01 to ₹9,99,99,99,999.99 with up to two decimal places.</small>
+        }
+        <label
+          >Category<select formControlName="transactionCategory">
+            @for (c of categories; track c) {
+              <option [value]="c">{{ label(c) }}</option>
+            }
+          </select></label
+        >
+        <small>The server records the current date and time.</small>
+        <button class="primary" [disabled]="transaction.invalid || busy()">Save transaction</button>
+      </form>
+    }
+    @case ('rename') {
+      <form (submit)="$event.preventDefault(); saveName()">
+        <label>Account name<input [formControl]="name" required /></label
+        ><button class="primary" [disabled]="name.invalid || busy()">Save changes</button>
+      </form>
+    }
+    @case ('removeAccount') {
+      <p>All transactions in this account will be permanently deleted. Your login will remain.</p>
+      <label>Type DELETE to confirm<input [formControl]="confirmation" autocomplete="off" /></label
+      ><button
+        class="danger"
+        [disabled]="confirmation.value !== 'DELETE' || busy()"
+        (click)="remove()"
+      >
+        Permanently delete account
+      </button>
+    }
+    @case ('removeTransaction') {
+      <p>
+        Delete “{{ selected()?.name }}” for
+        {{ selected()?.amount | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}? This cannot be
+        undone.
+      </p>
+      <button class="danger" [disabled]="busy()" (click)="remove()">Confirm deletion</button>
+    }
+  }
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+</dialog>

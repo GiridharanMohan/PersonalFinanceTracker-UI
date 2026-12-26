@@ -1,0 +1,29 @@
+<div class="panel">
+  <div class="row">
+    <h2>Monthly expenses</h2>
+    @if (compact()) {
+      <a class="link" routerLink="/analytics">View analytics ↗</a>
+    }
+  </div>
+  @if (summary().rows.length) {
+    <div class="chart">
+      <div class="ring" [style.background]="chart()">
+        <div class="hole">
+          <small>Total spent</small
+          ><b>{{ summary().total | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</b>
+        </div>
+      </div>
+      <div class="keys">
+        @for (row of summary().rows; track row.category) {
+          <div class="key">
+            <i [style.background]="colors[$index]"></i>{{ label(row.category)
+            }}<b>{{ row.amount | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</b
+            ><small>{{ row.percent | number: '1.1-1' }}%</small>
+          </div>
+        }
+      </div>
+    </div>
+  } @else {
+    <p class="empty">No expenses recorded this month.</p>
+  }
+</div>
