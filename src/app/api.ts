@@ -12,6 +12,7 @@ import {
   TransactionResponseDto,
   UserRequestDto,
   monthParams,
+  unwrap,
 } from './contracts';
 
 const base = 'http://localhost:8080';
@@ -58,11 +59,6 @@ export const authorize: HttpInterceptorFn = (req, next) => {
     }),
   );
 };
-
-function unwrap<T>(response: ResponseDto<T>): T {
-  if (!response.success || response.data === null) throw Error('Unexpected response');
-  return response.data;
-}
 
 export function failure(e: unknown, fallback: string) {
   if (e instanceof HttpErrorResponse) {

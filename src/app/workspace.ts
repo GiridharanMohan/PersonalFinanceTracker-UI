@@ -19,7 +19,7 @@ import {
   TransactionResponseDto,
   Category,
   amountPattern,
-  categories,
+  categoriesFor,
   categoryLabel,
   summarize,
 } from './contracts';
@@ -100,7 +100,7 @@ export class Workspace {
     },
     stream: ({ params: p }) => this.api.history(p.month, p.page, p.size),
   });
-  readonly categories = categories;
+
   readonly label = categoryLabel;
   readonly name = this.fb.control('', [Validators.required, Validators.pattern(/\S/)]);
   readonly transaction = this.fb.group({
@@ -109,6 +109,19 @@ export class Workspace {
     transactionCategory: this.fb.control<Category>('FOOD'),
     amount: ['', [Validators.required, Validators.pattern(amountPattern), Validators.min(0.01)]],
   });
+  get categories() {
+    return categoriesFor(this.transaction.controls.transactionType.value);
+  }
+
+  constructor() {
+    const { transactionType, transactionCategory } = this.transaction.controls;
+    transactionType.valueChanges.pipe(takeUntilDestroyed()).subscribe((type) => {
+      if (!categoriesFor(type).includes(transactionCategory.value)) {
+        transactionCategory.setValue(type === 'INCOME' ? 'INCOME' : 'FOOD');
+      }
+    });
+  }
+
   readonly modal = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
   readonly action = signal<Action>('add');
   readonly selected = signal<TransactionResponseDto | null>(null);
