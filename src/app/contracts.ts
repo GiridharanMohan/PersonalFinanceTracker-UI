@@ -17,6 +17,7 @@ export const categories = [
   'MAINTENANCE',
   'ENTERTAINMENT',
   'SHOPPING',
+  'INCOME',
 ] as const;
 export type Category = (typeof categories)[number];
 export type TransactionType = 'INCOME' | 'EXPENSE';
@@ -51,9 +52,19 @@ export interface TransactionResponseDto {
 export type Breakdown = Partial<Record<Category, number>>;
 export interface ResponseDto<T> {
   success: boolean;
-  error: string | null;
-  data: T | null;
+  error?: string | null;
+  data?: T | null;
 }
+export function unwrap<T>(response: ResponseDto<T>): T {
+  if (!response.success || response.data == null) throw Error('Unexpected response');
+  return response.data;
+}
+
+const expenseCategories = categories.filter((category) => category !== 'INCOME');
+export function categoriesFor(type: TransactionType): readonly Category[] {
+  return type === 'INCOME' ? ['INCOME'] : expenseCategories;
+}
+
 export interface Page<T> {
   content: T[];
   totalPages: number;

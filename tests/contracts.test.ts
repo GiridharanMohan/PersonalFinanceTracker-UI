@@ -7,6 +7,8 @@ import {
   amountPattern,
   categories,
   categoryLabel,
+  categoriesFor,
+  unwrap,
 } from '../src/app/contracts.ts';
 
 test('aggregates fractional rupees in paise and orders by spending', () => {
@@ -37,7 +39,22 @@ test('enforces the decimal shape before conversion', () => {
   for (const s of ['0.01', '9999999999.99', '1']) assert.ok(amountPattern.test(s));
   for (const s of ['1e3', '12345678901', '0.001', '-5']) assert.ok(!amountPattern.test(s));
 });
-test('maps the 18 enum values to human-readable labels', () => {
-  assert.equal(new Set(categories).size, 18);
+test('maps the 19 enum values to human-readable labels', () => {
+  assert.equal(new Set(categories).size, 19);
   assert.equal(categoryLabel('HOSPITAL_BILLS'), 'Hospital bills');
+});
+
+test('income is available only for income entries', () => {
+  assert.deepEqual(categoriesFor('INCOME'), ['INCOME']);
+  assert.deepEqual(
+    categoriesFor('EXPENSE'),
+    categories.filter((c) => c !== 'INCOME'),
+  );
+  assert.equal(categoryLabel('INCOME'), 'Income');
+});
+test('supports omitted error fields and rejects missing or null payloads', () => {
+  assert.equal(unwrap({ success: true, data: 0 }), 0);
+  assert.throws(() => unwrap({ success: false, error: 'Rejected' }));
+  assert.throws(() => unwrap({ success: true }));
+  assert.throws(() => unwrap({ success: true, data: null }));
 });
